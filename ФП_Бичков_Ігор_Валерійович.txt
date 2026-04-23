@@ -1,0 +1,90 @@
+CREATE SCHEMA IF NOT EXISTS pandemic;
+USE pandemic;
+SELECT * FROM infectious_cases;
+
+
+-- 1,2
+CREATE TABLE countries (
+    country_id INT AUTO_INCREMENT PRIMARY KEY,
+    entity VARCHAR(100),
+    code VARCHAR(10)
+);
+
+INSERT INTO countries (entity, code)
+SELECT DISTINCT Entity, Code
+FROM infectious_cases;
+
+CREATE TABLE infectious_cases_norm (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    country_id INT,
+    year YEAR,
+    Number_rabies FLOAT,
+    FOREIGN KEY (country_id) REFERENCES countries(country_id)
+);
+
+INSERT INTO infectious_cases_norm (country_id, year, Number_rabies)
+SELECT 
+    c.country_id,
+    ic.Year,
+    ic.Number_rabies
+FROM infectious_cases ic
+JOIN countries c 
+    ON ic.Entity = c.entity AND ic.Code = c.code
+WHERE ic.Number_rabies != '';
+
+SELECT COUNT(*) FROM infectious_cases;
+
+-- 3
+
+SELECT 
+    c.entity,
+    c.code,
+    AVG(ic.Number_rabies) AS avg_rabies,
+    MIN(ic.Number_rabies) AS min_rabies,
+    MAX(ic.Number_rabies) AS max_rabies,
+    SUM(ic.Number_rabies) AS sum_rabies
+FROM infectious_cases_norm ic
+JOIN countries c ON ic.country_id = c.country_id
+WHERE ic.Number_rabies IS NOT NULL
+GROUP BY c.entity, c.code
+ORDER BY avg_rabies DESC
+LIMIT 10;
+
+-- 4 
+
+SELECT 
+    `year`, 
+    STR_TO_DATE(CONCAT(`year`, '-01-01'), '%Y-%m-%d') AS start_of_year,
+    CURDATE() AS today_date,
+    TIMESTAMPDIFF(YEAR, STR_TO_DATE(CONCAT(`year`, '-01-01'), '%Y-%m-%d'), CURDATE()) AS year_diff
+FROM infectious_cases_norm;
+
+-- 5 
+
+DROP FUNCTION IF EXISTS year_difference;
+DELIMITER //
+
+CREATE FUNCTION year_difference(input_year INT)
+RETURNS INT
+DETERMINISTIC
+NO SQL
+BEGIN
+
+    DECLARE result INT;
+
+    SET result = TIMESTAMPDIFF(
+        YEAR,
+        STR_TO_DATE(CONCAT(input_year, '-01-01'), '%Y-%m-%d'),
+        CURDATE()
+    );
+
+    RETURN result;
+
+END //
+
+DELIMITER ;
+
+SELECT 
+    year,
+    year_difference(year) AS diff_years
+FROM infectious_cases_norm;
